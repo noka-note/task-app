@@ -38,7 +38,10 @@
   .actions { display: flex; gap: 4px; }
   .actions button { border: none; background: rgba(255,255,255,0.75); border-radius: 4px; padding: 4px 6px; cursor: pointer; font-size: 11px; font-weight: bold; }
   .actions button:hover { background: #fff; }
-  .backup-trigger { position: fixed; bottom: 16px; left: 16px; background: #fff; border: 1px solid #ccc; border-radius: 8px; padding: 8px 12px; font-size: 12px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.1); z-index: 10; color: #444; font-weight: bold; }
+    .bottom-left-tools { position: fixed; bottom: 16px; left: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 10; align-items: flex-start; }
+  .tool-btn { background: #fff; border: 1px solid #ccc; border-radius: 8px; padding: 8px 12px; font-size: 12px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.1); color: #444; font-weight: bold; }
+  .tool-btn:hover { background: #f9f9f9; }
+  .tool-btn.sound-on { border-color: #2eaadc; background: #e8f6fb; color: #1b7ea6; }
   .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.45); display: none; align-items: center; justify-content: center; z-index: 100; }
   .modal-overlay.open { display: flex; }
   .modal-box { background: #fff; width: 90%; max-width: 420px; border-radius: 10px; padding: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
@@ -91,7 +94,11 @@
 
 <div class="board" id="board"></div>
 
-<button type="button" class="backup-trigger" onclick="openBackup()">💾 データ管理・移行</button>
+<div class="bottom-left-tools">
+  <button type="button" class="tool-btn" id="muteBtn" onclick="toggleMute()">🔇 消音中</button>
+  <button type="button" class="tool-btn" onclick="openBackup()">💾 データ管理・移行</button>
+</div>
+
 
 <div class="modal-overlay" id="backupModal">
   <div class="modal-box">
@@ -442,7 +449,62 @@ particles = particles.filter(function(p) { return p.y < canvas.height + 20; });
 if (particles.length > 0) animId = requestAnimationFrame(animateConfetti);
 else { animId = null; ctx.clearRect(0, 0, canvas.width, canvas.height); }
 }
-function playApplause() {
+  var isMuted = true;
+  try {
+    var sm = localStorage.getItem('notion_fusen_muted');
+    if (sm !== null) isMuted = (sm === 'true');
+  } catch (e) {}
+
+  function updateMuteButton() {
+    var btn = document.getElementById('muteBtn');
+    if (!btn) return;
+    if (isMuted) {
+      btn.textContent = '🔇 消音中';
+      btn.classList.remove('sound-on');
+    } else {
+      btn.textContent = '🔊 音あり';
+      btn.classList.add('sound-on');
+    }
+  }
+
+  function toggleMute() {
+    isMuted = !isMuted;
+    try { localStorage.setItem('notion_fusen_muted', String(isMuted)); } catch (e) {}
+    updateMuteButton();
+  }
+
+  function playApplause() {
+    if (isMuted) return;
+    try {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      var audioCtx = new AudioCtx();
+      for (var i = 0; i < 24; i++) {
+        var st = audioCtx.currentTime + (i / 24) * 1.2 + Math.random() * 0.05;
+        var bs = audioCtx.sampleRate * 0.08;
+        var buf = audioCtx.createBuffer(1, bs, audioCtx.sampleRate);
+        var data = buf.getChannelData(0);
+        for (var j = 0; j < bs; j++) {
+          data.fill((Math.random() * 2 - 1) * Math.exp(-j / (audioCtx.sampleRate * 0.015)), j, j + 1);
+        }
+        var noise = audioCtx.createBufferSource();
+        noise.buffer = buf;
+        var filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass'; filter.frequency.value = 900 + Math.random() * 700; filter.Q.value = 1.2;
+        var gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.25, st);
+        gain.gain.exponentialRampToValueAtTime(0.01, st + 0.08);
+        noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+        noise.start(st);
+      }
+    } catch (e) {}
+  }
+
+  updateMuteButton();
+  render();
+</script>
+</body>
+</html>
+
 try {
 var AudioCtx = window.AudioContext || window.webkitAudioContext;
 var audioCtx = new AudioCtx();
