@@ -504,32 +504,3 @@ else { animId = null; ctx.clearRect(0, 0, canvas.width, canvas.height); }
 </script>
 </body>
 </html>
-
-try {
-var AudioCtx = window.AudioContext || window.webkitAudioContext;
-var audioCtx = new AudioCtx();
-for (var i = 0; i < 24; i++) {
-var st = audioCtx.currentTime + (i / 24) * 1.2 + Math.random() * 0.05;
-var bs = audioCtx.sampleRate * 0.08;
-var buf = audioCtx.createBuffer(1, bs, audioCtx.sampleRate);
-var data = buf.getChannelData(0);
-for (var j = 0; j < bs; j++) {
-data.fill((Math.random() * 2 - 1) * Math.exp(-j / (audioCtx.sampleRate * 0.015)), j, j + 1);
-}
-var noise = audioCtx.createBufferSource();
-noise.buffer = buf;
-var filter = audioCtx.createBiquadFilter();
-filter.type = 'bandpass'; filter.frequency.value = 900 + Math.random() * 700; filter.Q.value = 1.2;
-var gain = audioCtx.createGain();
-gain.gain.setValueAtTime(0.25, st);
-gain.gain.exponentialRampToValueAtTime(0.01, st + 0.08);
-noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
-noise.start(st);
-}
-} catch (e) {}
-}
-render();
-</script>
-</body>
-</html>
-
