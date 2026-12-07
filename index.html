@@ -17,6 +17,8 @@
   button.add-btn { background: #2eaadc; color: #fff; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold; }
   button.add-btn:hover { background: #248eb8; }
   .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; font-size: 12px; color: #555; }
+  .sort-label { margin-left: 8px; }
+  .sort-select { padding: 5px 8px; border: 1px solid #ddd; border-radius: 16px; background: #fff; color: #444; font-size: 12px; max-width: 180px; }
   .filter-btn { border: 1px solid #ddd; background: #fff; border-radius: 16px; padding: 4px 12px; cursor: pointer; display: flex; align-items: center; gap: 5px; font-size: 12px; }
   .filter-btn.active { border-color: #2eaadc; background: #e8f6fb; color: #1b7ea6; font-weight: bold; }
   .filter-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.15); display: inline-block; }
@@ -90,6 +92,12 @@
   <button type="button" class="filter-btn" onclick="setFilter(this, '#c7ecee')"><span class="filter-dot" style="background:#c7ecee"></span>青</button>
   <button type="button" class="filter-btn" onclick="setFilter(this, '#dff9fb')"><span class="filter-dot" style="background:#dff9fb"></span>水色</button>
   <button type="button" class="filter-btn" onclick="setFilter(this, '#e2f0cb')"><span class="filter-dot" style="background:#e2f0cb"></span>緑</button>
+  <label class="sort-label" for="sortSelect">並び替え：</label>
+  <select class="sort-select" id="sortSelect" onchange="setSort(this.value)">
+    <option value="manual">手動で並べた順</option>
+    <option value="dateAsc">期限が近い順</option>
+    <option value="dateDesc">期限が遠い順</option>
+  </select>
 </div>
 
 <div class="board" id="board"></div>
@@ -128,6 +136,7 @@
   var doneNotes = new Array();
   var selectedColor = '#fff7a8';
   var currentFilter = 'all';
+  var currentSort = 'manual';
   var draggedId = null;
   var editingId = null;
 
@@ -150,6 +159,11 @@
     btns.forEach(function(b) { b.classList.remove('selected'); });
     el.classList.add('selected');
     selectedColor = color;
+  }
+
+  function setSort(value) {
+    currentSort = value;
+    render();
   }
 
   function setFilter(el, color) {
@@ -306,7 +320,17 @@
   function render() {
     var board = document.getElementById('board');
     board.innerHTML = '';
-    var list = currentFilter === 'all' ? notes : notes.filter(function(n) { return n.color === currentFilter; });
+    var list = currentFilter === 'all' ? notes.slice() : notes.filter(function(n) { return n.color === currentFilter; });
+    if (currentSort === 'dateAsc' || currentSort === 'dateDesc') {
+      list.sort(function(a, b) {
+        var aDate = a.date || '';
+        var bDate = b.date || '';
+        if (!aDate && !bDate) return 0;
+        if (!aDate) return 1;
+        if (!bDate) return -1;
+        return currentSort === 'dateAsc' ? aDate.localeCompare(bDate) : bDate.localeCompare(aDate);
+      });
+    }
 
     list.forEach(function(note) {
       var due = getDueInfo(note.date);
@@ -315,13 +339,13 @@
       div.className = 'note ' + due.cls;
       div.style.background = note.color;
       div.style.transform = isEd ? 'none' : 'rotate(' + (note.tilt || 0) + 'deg)';
-      div.draggable = !isEd;
+      div.draggable = !isEd && currentSort === 'manual';
 
-      div.ondragstart = function() { draggedId = note.id; div.classList.add('dragging'); };
+      div.ondragstart = function() { if (currentSort !== 'manual') return; draggedId = note.id; div.classList.add('dragging'); };
       div.ondragend = function() { div.classList.remove('dragging'); };
-      div.ondragover = function(e) { e.preventDefault(); };
+      div.ondragover = function(e) { if (currentSort === 'manual') e.preventDefault(); };
       div.ondrop = function() {
-        if (draggedId === null || draggedId === note.id) return;
+        if (currentSort !== 'manual' || draggedId === null || draggedId === note.id) return;
         var fIdx = -1, tIdx = -1;
         notes.forEach(function(n, i) { if (n.id === draggedId) fIdx = i; if (n.id === note.id) tIdx = i; });
         if (fIdx !== -1 && tIdx !== -1) {
